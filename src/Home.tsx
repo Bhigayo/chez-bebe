@@ -34,6 +34,7 @@ export default function Home() {
     ...t.decrees.filter((d) => d.by !== me.user_id && !d.done_at).map((d) => ({ id: d.id, kind: "Decree", text: d.text, href: "#/court/decrees" })),
     ...t.cases.filter((c) => c.by !== me.user_id && !c.defence && !c.verdict).map((c) => ({ id: c.id, kind: `${them} has filed a case`, text: c.title, href: "#/court" })),
     ...t.cases.filter((c) => c.by === me.user_id && c.defence && !c.verdict).map((c) => ({ id: c.id, kind: "Ready for your ruling", text: c.title, href: "#/court" })),
+    ...t.statements.filter((s) => s.by !== me.user_id && s.filed_at && s.request && !s.ruling).map((s) => ({ id: s.id, kind: `${them} has filed a statement. Awaiting your ruling`, text: s.title, href: "#/court" })),
     ...t.ious.filter((i) => i.status === "pending" && i.by !== me.user_id).map((i) => ({ id: i.id, kind: i.owed_by === me.who ? `${them} says you owe ${partner?.who === "him" ? "him" : "her"}` : `${them} says ${partner?.who === "him" ? "he owes" : "she owes"} you`, text: i.what, href: "#/court/ious" })),
   ];
 

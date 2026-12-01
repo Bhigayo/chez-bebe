@@ -6,6 +6,9 @@ import "@fontsource/cormorant-garamond/500-italic.css";
 import "@fontsource/dm-sans/400.css";
 import "@fontsource/dm-sans/500.css";
 import "@fontsource/dm-sans/700.css";
+import "@fontsource/special-elite/400.css";
+import "@fontsource/oswald/500.css";
+import "@fontsource/oswald/600.css";
 import "./styles.css";
 import Board from "./Board";
 import Court from "./Court";
@@ -73,7 +76,8 @@ function Shell({ r, onSignOut }: { r: string[]; onSignOut: () => void }) {
   const courtWaiting =
     t.decrees.some((d) => d.by !== me.user_id && !d.done_at) ||
     t.cases.some((c) => !c.verdict && ((c.by !== me.user_id && !c.defence) || (c.by === me.user_id && c.defence))) ||
-    t.ious.some((i) => i.status === "pending" && i.by !== me.user_id);
+    t.ious.some((i) => i.status === "pending" && i.by !== me.user_id) ||
+    t.statements.some((s) => s.by !== me.user_id && s.filed_at && s.request && !s.ruling);
   return (
     <div className={`app who-${me.who}`}>
       {store.demo && (

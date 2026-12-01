@@ -21,6 +21,7 @@ Use a **new** project, not the Metic one: both have tables called `members` and 
 - `db/migrations/003-vault-extras.sql`: hand-drawn envelope fronts, paper, tear-off tabs, little cards and "Open now!"
 - `db/migrations/004-passport.sql`: the Passport (swipe on countries, stamps, the first trip)
 - `db/migrations/005-monthsary-ious-sky.sql`: Monthsary, IOUs, and "thinking of you" for Same Sky
+- `db/migrations/006-statements.sql`: Statements in the Court
 
 ## 3. Your two keys
 

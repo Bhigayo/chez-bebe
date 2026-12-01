@@ -62,6 +62,7 @@ export function friendly(e: unknown) {
   if (/STILL_SEALED/.test(m)) return "Not yet. This one is still sealed.";
   if (/duplicate key.*duels|duels_day_by/.test(m)) return "You've already played today's puzzle.";
   if (/(monthsary_\w+|ious|thoughts)\b.*(does not exist|schema cache)|(does not exist|schema cache).*(monthsary_|ious|thoughts)/.test(m)) return "Monthsary, IOUs and Same Sky aren't set up yet: run db/migrations/005-monthsary-ious-sky.sql in Supabase.";
+  if (/statements\b.*(does not exist|schema cache)|(does not exist|schema cache).*statements/.test(m)) return "Statements aren't set up yet: run db/migrations/006-statements.sql in Supabase.";
   if (/duplicate key.*monthsary|monthsary_answers_pkey/.test(m)) return "You've already answered this month.";
   if (/IOU_CLOSED/.test(m)) return "That IOU is already settled.";
   if (/passport_\w+.*(does not exist|schema cache)|(does not exist|schema cache).*passport_/.test(m)) return "Passport isn't set up yet: run db/migrations/004-passport.sql in Supabase.";
@@ -122,7 +123,7 @@ function supabaseStore(url: string, key: string): Store {
           const r = NO_DATES.includes(name) ? await q : await q.order("created_at", { ascending: true });
           // Passport arrived later: until its SQL has been run, the rest of the house still works
           // (and the same for anything newer)
-          if (r.error && (name.startsWith("passport_") || name.startsWith("monthsary_") || name === "ious" || name === "thoughts")) return;
+          if (r.error && (name.startsWith("passport_") || name.startsWith("monthsary_") || name === "ious" || name === "thoughts" || name === "statements")) return;
           (t as Record<string, unknown>)[name] = check(r) ?? [];
         }),
         (async () => {
@@ -407,6 +408,8 @@ function demoStore(): Store {
       t.monthsary_status = monthsaryStatus(t.monthsary_answers);
       const both = (month: number) => t.monthsary_status.filter((x) => x.month === month).length >= 2;
       t.monthsary_answers = t.monthsary_answers.filter((a) => a.by === as() || both(a.month));
+      // Drafts are only yours
+      t.statements = t.statements.filter((x) => x.filed_at || x.by === as());
       return t;
     },
     async add(table, row) {

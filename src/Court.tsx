@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useChez } from "./data";
 import Ious from "./Ious";
+import { FileStatementButton, StatementList } from "./Statements";
 import { courtRecord, isQuiet } from "./logic";
 import { Icon, Sheet, useAction, when } from "./ui";
 import type { Case } from "./types";
@@ -58,6 +59,8 @@ function Cases({ quiet }: { quiet: boolean }) {
       <button className="btn primary wide" disabled={quiet} onClick={() => setFiling(true)}>
         <Icon name="gavel" size={18} /> File a case
       </button>
+      <FileStatementButton />
+      <StatementList />
       {open.length > 0 && <h2 className="section">Open</h2>}
       {open.map((c) => (
         <CaseCard key={c.id} c={c} />

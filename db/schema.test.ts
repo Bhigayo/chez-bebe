@@ -330,4 +330,42 @@ describe("chez bébé database", () => {
     expect(await as(STRANGER, "select * from thoughts")).toHaveLength(0);
     await expect(as(HIM, "delete from thoughts")).rejects.toThrow(/permission denied/);
   });
+
+  describe("statements", () => {
+    const draft = async () =>
+      (await as<{ id: string }>(HIM, "insert into statements (title, appeals, admissions, body, request) values ('Statement from the Subject', $1, $2, 'my words', 'Our first proper call') returning id", [JSON.stringify([{ against: "Occasionally annoying", objection: "objection" }]), JSON.stringify(["Exhibit F"])]))[0].id;
+
+    it("keeps a draft private until it's filed, then locks it", async () => {
+      const id = await draft();
+      expect(await as(HER, "select * from statements")).toHaveLength(0);
+      await as(HIM, "update statements set body = 'better words' where id = $1", [id]);
+      // She can't rule on (or even touch) a draft
+      expect(await as(HER, "update statements set ruling = 'granted' where id = $1 returning id", [id])).toHaveLength(0);
+      await as(HIM, "update statements set filed_at = now() where id = $1", [id]);
+      const [row] = await as<{ body: string; filed_at: string }>(HER, "select body, filed_at from statements where id = $1", [id]);
+      expect(row.body).toBe("better words");
+      expect(row.filed_at).toBeTruthy();
+      await expect(as(HIM, "update statements set body = 'changed my mind' where id = $1", [id])).rejects.toThrow(/NOT_YOURS/);
+      await expect(as(HER, "update statements set body = 'what he meant' where id = $1", [id])).rejects.toThrow(/NOT_YOURS/);
+      expect(await as(HIM, "delete from statements where id = $1 returning id", [id])).toHaveLength(0);
+      expect(await as(STRANGER, "select * from statements")).toHaveLength(0);
+    });
+
+    it("lets only the other one rule on the request, once", async () => {
+      const id = await draft();
+      await as(HIM, "update statements set filed_at = now() where id = $1", [id]);
+      await expect(as(HIM, "update statements set ruling = 'granted' where id = $1", [id])).rejects.toThrow(/NOT_YOURS/);
+      await as(HER, "update statements set ruling = 'granted', remark = '9pm. Do not be late.' where id = $1", [id]);
+      const [r] = await as<{ ruling: string; ruled_at: string }>(HIM, "select ruling, ruled_at from statements where id = $1", [id]);
+      expect(r.ruling).toBe("granted");
+      expect(r.ruled_at).toBeTruthy();
+      await expect(as(HER, "update statements set ruling = 'denied' where id = $1", [id])).rejects.toThrow(/ALREADY_RULED/);
+      await expect(as(HIM, "insert into statements (title, ruling) values ('x', 'granted')")).rejects.toThrow(/row-level security/);
+    });
+
+    it("lets you throw away a draft", async () => {
+      const id = await draft();
+      expect(await as(HIM, "delete from statements where id = $1 returning id", [id])).toHaveLength(1);
+    });
+  });
 });

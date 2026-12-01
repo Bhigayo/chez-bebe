@@ -185,6 +185,9 @@ export function HouseGuide({ first }: { first?: boolean }) {
           <b>Decrees</b> (the second tab in the Court) are official requests: <i>"A good morning before 9am."</i> The other taps <b>Done</b> when it's carried out.
         </p>
         <p>
+          <b>Statements</b> are formal filings: appeals against witness statements, evidence admitted, a statement in your own words, and one formal request. Write it as a draft (only you can see it), then <b>File it</b>. Once filed it can't be changed, and the other one <b>grants</b> or <b>denies</b> the request.
+        </p>
+        <p>
           <b>IOUs</b> (the third tab) are for lost bets, dares and "you owe me". Write one either way ("{them} owes me" or "I owe {them}"); the other has to <b>Accept</b> it before it counts. Only the one who's owed can mark it <b>paid</b>. Decline one you're owed? It can be taken to court. Everything outstanding gets paid the first time you're in the same room.
         </p>
       </Section>

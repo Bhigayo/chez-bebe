@@ -105,6 +105,21 @@ export type Thought = Row;
 /** Where each of you is, kept in settings as sky:him and sky:her */
 export type Place = { name: string; country: string | null; lat: number; lon: number; tz: string };
 
+/* Statements: a formal filing in the Court. Drafts are only ever seen by the one writing them. */
+export type Appeal = { against: string; objection: string };
+export type Statement = Row & {
+  title: string;
+  re: string | null;
+  appeals: Appeal[];
+  admissions: string[];
+  body: string | null;
+  request: string | null;
+  filed_at: string | null;
+  ruling: "granted" | "denied" | null;
+  remark: string | null;
+  ruled_at: string | null;
+};
+
 export type Tables = {
   checkins: Checkin[];
   greetings: Greeting[];
@@ -130,9 +145,10 @@ export type Tables = {
   monthsary_status: MonthsaryStatus[];
   ious: Iou[];
   thoughts: Thought[];
+  statements: Statement[];
 };
 export type TableName = keyof Tables;
-export const TABLES: TableName[] = ["checkins", "greetings", "cases", "decrees", "pins", "goals", "duels", "lore", "dates", "here", "saved_notes", "settings", "vault_letters", "vault_keys", "vault_unlocks", "passport_swipes", "passport_ready", "passport_trip", "monthsary_answers", "ious", "thoughts"];
+export const TABLES: TableName[] = ["checkins", "greetings", "cases", "decrees", "pins", "goals", "duels", "lore", "dates", "here", "saved_notes", "settings", "vault_letters", "vault_keys", "vault_unlocks", "passport_swipes", "passport_ready", "passport_trip", "monthsary_answers", "ious", "thoughts", "statements"];
 
 export const emptyTables = (): Tables => ({
   checkins: [],
@@ -159,4 +175,5 @@ export const emptyTables = (): Tables => ({
   monthsary_status: [],
   ious: [],
   thoughts: [],
+  statements: [],
 });

@@ -3324,3 +3324,255 @@ body.vault-body {
   text-align: left;
   cursor: pointer;
 }
+
+/* ---------- Statements: case-file style, after hers ---------- */
+.chip.on {
+  border-color: var(--wine);
+  background: var(--blush);
+  color: var(--wine);
+}
+
+.btn.statement-btn {
+  margin-top: 10px;
+}
+
+.appeal-edit {
+  display: grid;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.dossier {
+  --d-red: #9e2b32;
+  --d-red-hi: #d0595f;
+  --d-paper: #f1e8d4;
+  --d-ink: #241e17;
+  --d-faded: #6d6253;
+  margin: 14px 0;
+  padding: 0 10px 14px;
+  border-radius: var(--r);
+  background: radial-gradient(rgba(255, 240, 210, 0.05) 1px, transparent 1.5px) 0 0 / 9px 9px, #0f0e11;
+  box-shadow: 0 20px 40px -24px #000;
+}
+
+.dossier.draft {
+  outline: 2px dashed #6d6253;
+  outline-offset: -6px;
+}
+
+.dossier-bar {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 12px 6px 10px;
+  color: #a29c92;
+  font: 11px/1.2 "Special Elite", "Courier New", monospace;
+  letter-spacing: 0.1em;
+}
+
+.rec-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 4px;
+  border-radius: 50%;
+  background: var(--d-red-hi);
+  animation: rec 1.4s steps(2, start) infinite;
+}
+
+@keyframes rec {
+  to {
+    visibility: hidden;
+  }
+}
+
+.dossier-paper {
+  position: relative;
+  padding: 22px 18px 18px;
+  border-radius: 2px;
+  background: var(--d-paper);
+  background-image: radial-gradient(90% 60% at 100% 0, rgba(150, 120, 70, 0.16), transparent 70%), radial-gradient(70% 50% at 0 100%, rgba(150, 120, 70, 0.18), transparent 70%);
+  color: var(--d-ink);
+  font-family: "Special Elite", "Courier New", monospace;
+}
+
+.dossier-paper h3 {
+  margin: 4px 0 6px;
+  padding-right: 64px;
+  font: 600 26px/1.15 "Oswald", "Arial Narrow", sans-serif;
+  text-transform: uppercase;
+  letter-spacing: 0.01em;
+}
+
+.d-re {
+  display: block;
+  padding-right: 64px;
+  color: var(--d-faded);
+  font-size: 12px;
+  letter-spacing: 0.06em;
+}
+
+.d-stamp {
+  position: absolute;
+  top: 18px;
+  right: 14px;
+  padding: 2px 10px;
+  border: 3px double var(--d-red);
+  color: var(--d-red);
+  font: 600 14px/1.5 "Oswald", sans-serif;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  transform: rotate(-8deg);
+  opacity: 0.9;
+}
+
+.d-stamp.big {
+  position: static;
+  display: inline-block;
+  margin: 8px 0 4px;
+  padding: 6px 16px;
+  font-size: 26px;
+  letter-spacing: 0.1em;
+  animation: slam 0.5s cubic-bezier(0.2, 1.4, 0.4, 1) both;
+}
+
+.d-stamp.granted {
+  color: #2f6b45;
+  border-color: #2f6b45;
+}
+
+@keyframes slam {
+  from {
+    opacity: 0;
+    transform: rotate(-22deg) scale(2.4);
+  }
+}
+
+.d-fields {
+  margin: 8px 0 0;
+}
+
+.d-fields div {
+  padding: 7px 0;
+  border-bottom: 1px dashed rgba(36, 30, 23, 0.35);
+}
+
+.d-fields dt {
+  color: var(--d-faded);
+  font: 700 10.5px/1.3 "Courier New", monospace;
+  letter-spacing: 0.14em;
+}
+
+.d-fields dd {
+  margin: 0;
+  font-size: 17px;
+}
+
+.d-sub {
+  margin: 20px 0 6px;
+  color: var(--d-red);
+  font: 500 14px/1.3 "Oswald", sans-serif;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.d-appeal {
+  margin: 8px 0;
+  padding: 10px 12px;
+  border-left: 3px solid var(--d-red);
+  background: rgba(36, 30, 23, 0.05);
+}
+
+.d-appeal small {
+  color: var(--d-faded);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+}
+
+.d-appeal p {
+  margin: 4px 0 0;
+  font-size: 16px;
+  line-height: 1.45;
+}
+
+.d-admit {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.d-admit li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 0;
+  border-bottom: 1px dashed rgba(36, 30, 23, 0.35);
+  font-size: 15px;
+}
+
+.d-admit b {
+  flex: none;
+  padding: 0 6px;
+  border: 1.5px solid var(--d-red);
+  color: var(--d-red);
+  font: 500 11px/1.6 "Oswald", sans-serif;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  transform: rotate(-4deg);
+}
+
+.d-body {
+  font: 400 19px/1.6 var(--serif);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.d-request {
+  margin-top: 20px;
+  padding: 14px;
+  border: 1.5px solid var(--d-ink);
+  text-align: center;
+}
+
+.d-request > small {
+  color: var(--d-red);
+  font: 500 12px/1.3 "Oswald", sans-serif;
+  letter-spacing: 0.2em;
+}
+
+.d-request > p {
+  margin: 6px 0;
+  font-size: 19px;
+  line-height: 1.4;
+}
+
+.d-remark,
+.d-wait {
+  color: var(--d-faded);
+  font-size: 15px;
+}
+
+.d-rule input {
+  width: 100%;
+  margin-top: 6px;
+  padding: 10px 12px;
+  border: 1px solid #c9bd9f;
+  border-radius: 2px;
+  background: #fbf6ea;
+  font: 15px "Special Elite", monospace;
+}
+
+.d-rule .row {
+  justify-content: center;
+}
+
+.dossier-paper .btn.primary {
+  background: var(--d-red);
+  border-color: var(--d-red);
+}
+
+.d-actions {
+  margin-top: 18px;
+  font-family: var(--sans);
+}
