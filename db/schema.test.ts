@@ -368,4 +368,53 @@ describe("chez bébé database", () => {
       expect(await as(HIM, "delete from statements where id = $1 returning id", [id])).toHaveLength(1);
     });
   });
+
+  describe("doodle", () => {
+    const today = async () => (await db.query<{ d: string }>("select ((now() at time zone 'Europe/London')::date)::text as d")).rows[0].d;
+    const draw = async (who: string, word = "castle") =>
+      (await as<{ id: string }>(who, "select doodle_save($1::date, $2, $3::jsonb, 20000) as id", [await today(), word, JSON.stringify([{ k: "s", c: "#000", w: 8, p: [1, 2, 3] }])]))[0].id;
+
+    it("hides the word from the guesser until they've guessed it", async () => {
+      const id = await draw(HER, "Puff puff");
+      expect((await as<{ mask: string }>(HIM, "select mask from doodles"))[0].mask).toBe("____ ____");
+      expect(await as(HIM, "select * from doodle_words")).toHaveLength(0);
+      expect(await as(HER, "select word from doodle_words")).toEqual([{ word: "Puff puff" }]);
+      await expect(as(HIM, "select doodle_hint($1)", [id])).rejects.toThrow(/NOT_YOURS/); // not started
+      await as(HIM, "select doodle_start($1)", [id]);
+      // No letters yet, right at the start
+      expect((await as<{ h: string }>(HIM, "select doodle_hint($1) as h", [id]))[0].h).toBe("____ ____");
+      expect((await as<{ r: { correct: boolean } }>(HIM, "select doodle_guess($1, 'cookies') as r", [id]))[0].r.correct).toBe(false);
+      expect(await as(HIM, "select * from doodle_words")).toHaveLength(0);
+      const [{ r }] = await as<{ r: { correct: boolean; word: string; points: number } }>(HIM, "select doodle_guess($1, ' PUFF-PUFF ') as r", [id]);
+      expect(r.correct).toBe(true);
+      expect(r.word).toBe("Puff puff");
+      expect(r.points).toBeGreaterThan(90);
+      expect(await as(HIM, "select word from doodle_words")).toEqual([{ word: "Puff puff" }]);
+      const [g] = await as<{ guesses: unknown[]; solved: boolean }>(HER, "select guesses, solved from doodle_guesses");
+      expect(g.guesses).toHaveLength(2);
+      expect(g.solved).toBe(true);
+      await expect(as(HIM, "select doodle_guess($1, 'puff puff')", [id])).rejects.toThrow(/ALREADY_GUESSED/);
+    });
+
+    it("gives hints as the clock runs, and the word when you give up", async () => {
+      const id = await draw(HER, "castle");
+      await as(HIM, "select doodle_start($1)", [id]);
+      await db.query("update doodle_guesses set started_at = now() - interval '17 seconds'"); // 85% of 20s
+      expect((await as<{ h: string }>(HIM, "select doodle_hint($1) as h", [id]))[0].h).toBe("c__t__");
+      expect((await as<{ w: string }>(HIM, "select doodle_give_up($1) as w", [id]))[0].w).toBe("castle");
+      expect((await as<{ points: number; solved: boolean }>(HIM, "select points, solved from doodle_guesses"))[0]).toEqual({ points: 0, solved: false });
+      await expect(as(HIM, "select doodle_guess($1, 'castle')", [id])).rejects.toThrow(/ALREADY_GUESSED/);
+    });
+
+    it("keeps the rules: one drawing a day, no guessing your own, no writing round the rules", async () => {
+      const id = await draw(HIM);
+      await expect(draw(HIM, "again")).rejects.toThrow(/duplicate key/);
+      await expect(as(HIM, "select doodle_start($1)", [id])).rejects.toThrow(/NOT_YOURS/);
+      await expect(as(STRANGER, "select doodle_start($1)", [id])).rejects.toThrow(/NOT_YOURS/);
+      await expect(as(HER, "select doodle_save('2020-01-01', 'x', '[]', 5000)")).rejects.toThrow(/WRONG_DAY/);
+      await expect(as(HER, "insert into doodle_guesses (doodle_id, by, solved, points, finished_at) values ($1, $2, true, 100, now())", [id, HER])).rejects.toThrow(/permission denied/);
+      await expect(as(HER, "update doodles set mask = 'x'")).rejects.toThrow(/permission denied/);
+      expect(await as(STRANGER, "select * from doodles")).toHaveLength(0);
+    });
+  });
 });

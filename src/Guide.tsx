@@ -194,15 +194,15 @@ export function HouseGuide({ first }: { first?: boolean }) {
 
       <Section id="duel" icon="play" title="The Duel">
         <p>
-          A new Sudoku every day, the same one for both of you. Tap <b>Start the clock</b>, tap a square, then a number.
+          <b>Daily Doodle.</b> Every day you each pick a word to draw (or write your own), and get <b>60 seconds</b> to draw it.
         </p>
         <ul>
-          <li>Fastest wins the day. Each mistake adds 10 seconds.</li>
+          <li>The other watches your drawing come to life, stroke by stroke, and types guesses as it goes. A letter is revealed halfway through, another at 80%, then there's 30 seconds of extra time.</li>
+          <li>The faster they get it, the more points: you score for guessing theirs, plus half of what they score guessing yours. So draw well.</li>
+          <li>Highest score wins the day. No peeking: the word stays hidden until they've guessed it or given up, and leaving doesn't stop the clock.</li>
           <li>
-            <b>Notes</b> lets you pencil in small numbers while you think.
+            Every drawing is kept in <b>the gallery</b>. Tap one to watch it again, wrong guesses included.
           </li>
-          <li>Your time stays hidden from the other until they've finished too. No peeking, no pressure.</li>
-          <li>One go each per day, and it saves if you leave halfway.</li>
         </ul>
       </Section>
 

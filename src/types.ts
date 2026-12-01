@@ -120,6 +120,13 @@ export type Statement = Row & {
   ruled_at: string | null;
 };
 
+/* Daily Doodle. A drawing is a list of strokes (and undo/clear), in a 1000×1000 square, with times in ms. */
+export type Stroke = { k: "s"; c: string; w: number; p: number[] /* x, y, t, x, y, t… */ } | { k: "u"; t: number } | { k: "x"; t: number };
+export type Doodle = Row & { day: string; strokes: Stroke[]; duration_ms: number; mask: string };
+/** Only arrives for your own drawings, and theirs once you've guessed or given up */
+export type DoodleWord = { doodle_id: string; word: string };
+export type DoodleGuess = { doodle_id: string; by: string; started_at: string; guesses: { g: string; at: number }[]; solved: boolean | null; at_ms: number | null; points: number; finished_at: string | null };
+
 export type Tables = {
   checkins: Checkin[];
   greetings: Greeting[];
@@ -146,9 +153,12 @@ export type Tables = {
   ious: Iou[];
   thoughts: Thought[];
   statements: Statement[];
+  doodles: Doodle[];
+  doodle_words: DoodleWord[];
+  doodle_guesses: DoodleGuess[];
 };
 export type TableName = keyof Tables;
-export const TABLES: TableName[] = ["checkins", "greetings", "cases", "decrees", "pins", "goals", "duels", "lore", "dates", "here", "saved_notes", "settings", "vault_letters", "vault_keys", "vault_unlocks", "passport_swipes", "passport_ready", "passport_trip", "monthsary_answers", "ious", "thoughts", "statements"];
+export const TABLES: TableName[] = ["checkins", "greetings", "cases", "decrees", "pins", "goals", "duels", "lore", "dates", "here", "saved_notes", "settings", "vault_letters", "vault_keys", "vault_unlocks", "passport_swipes", "passport_ready", "passport_trip", "monthsary_answers", "ious", "thoughts", "statements", "doodles", "doodle_words", "doodle_guesses"];
 
 export const emptyTables = (): Tables => ({
   checkins: [],
@@ -176,4 +186,7 @@ export const emptyTables = (): Tables => ({
   ious: [],
   thoughts: [],
   statements: [],
+  doodles: [],
+  doodle_words: [],
+  doodle_guesses: [],
 });

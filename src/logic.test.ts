@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { apart, clockIn, iouTally, monthsaryDate, monthsaryNow, monthsaryQuestions, monthsaryState, recentThought, skyPhase, thoughtsToday, tzOffset, weatherWord, deckFor, passportMatches, passportProgress, keysTurned, letterReady, caseWinner, courtRecord, crowns, dayKey, duelResults, goalProgress, greetingStreak, isQuiet, recentHere, together, upcoming } from "./logic";
-import { countSolutions, puzzleFor } from "./sudoku";
+import { doodleResults, doodlePoints, strokesAt, apart, clockIn, iouTally, monthsaryDate, monthsaryNow, monthsaryQuestions, monthsaryState, recentThought, skyPhase, thoughtsToday, tzOffset, weatherWord, deckFor, passportMatches, passportProgress, keysTurned, letterReady, caseWinner, courtRecord, crowns, dayKey, duelResults, goalProgress, greetingStreak, isQuiet, recentHere, together, upcoming } from "./logic";
 import { emptyTables, type Iou, type Case, type Checkin, type Duel, type Goal, type Greeting, type KeyDate, type Member } from "./types";
 
 const HIM = "u-him";
@@ -103,17 +102,6 @@ describe("timeline", () => {
   it("says how long you've been together", () => {
     expect(together("2026-11-01", now)).toEqual({ months: 1, days: 9, total: 39 });
     expect(together("2026-11-01", new Date("2026-11-17T12:00:00Z"))).toEqual({ months: 0, days: 16, total: 16 });
-  });
-});
-
-describe("daily sudoku", () => {
-  it("is the same for both phones, has one answer, and changes daily", () => {
-    const a = puzzleFor("2026-12-10");
-    expect(puzzleFor("2026-12-10")).toEqual(a);
-    expect(puzzleFor("2026-12-11").puzzle).not.toEqual(a.puzzle);
-    expect(countSolutions(a.puzzle)).toBe(1);
-    expect(a.puzzle.filter(Boolean).length).toBeLessThanOrEqual(34);
-    a.puzzle.forEach((v, i) => v && expect(v).toBe(a.solution[i]));
   });
 });
 
@@ -231,5 +219,35 @@ describe("same sky", () => {
     expect(thoughtsToday(rows, HER, now)).toBe(2);
     expect(recentThought(rows, HER, now)?.created_at).toBe("2026-12-10T14:30:00Z");
     expect(recentThought(rows, HIM, now)).toBeNull();
+  });
+});
+
+describe("daily doodle", () => {
+  it("replays a drawing as it was drawn, undos and clears included", () => {
+    const s = (t0: number) => ({ k: "s" as const, c: "#000", w: 8, p: [0, 0, t0, 10, 10, t0 + 100, 20, 20, t0 + 200] });
+    const strokes = [s(0), s(1000), { k: "u" as const, t: 2000 }, s(3000), { k: "x" as const, t: 4000 }, s(5000)];
+    expect(strokesAt(strokes, 150)).toEqual([{ c: "#000", w: 8, p: [0, 0, 0, 10, 10, 100] }]);
+    expect(strokesAt(strokes, 1500)).toHaveLength(2);
+    expect(strokesAt(strokes, 2500)).toHaveLength(1);
+    expect(strokesAt(strokes, 3500)).toHaveLength(2);
+    expect(strokesAt(strokes, 4500)).toHaveLength(0);
+    expect(strokesAt(strokes)).toHaveLength(1);
+  });
+
+  it("scores fast guesses higher, never below 10", () => {
+    expect(doodlePoints(0, 30_000)).toBe(100);
+    expect(doodlePoints(30_000, 30_000)).toBe(50);
+    expect(doodlePoints(60_000, 30_000)).toBe(10);
+  });
+
+  it("gives the day to whoever scored more, drawing included", () => {
+    const d = (id: string, by: string, day: string) => ({ id, by, day, created_at: "", strokes: [], duration_ms: 20000, mask: "" });
+    const g = (doodle_id: string, by: string, points: number) => ({ doodle_id, by, started_at: "", guesses: [], solved: points > 0, at_ms: 0, points, finished_at: "x" });
+    const doodles = [d("a", HER, "2026-12-09"), d("b", HIM, "2026-12-09"), d("c", HER, "2026-12-10")];
+    // He guesses hers for 80 (+40 to her); she guesses his for 60 (+30 to him): him 110, her 100
+    const r = doodleResults(doodles, [g("a", HIM, 80), g("b", HER, 60)], members);
+    expect(r.days.get("2026-12-09")).toMatchObject({ done: true, winner: HIM, score: { [HIM]: 110, [HER]: 100 } });
+    expect(r.days.get("2026-12-10")?.done).toBe(false);
+    expect(r.wins).toEqual({ [HIM]: 1, [HER]: 0 });
   });
 });

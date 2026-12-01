@@ -47,8 +47,9 @@ export default function Home() {
   const newPins = t.pins.filter((p) => p.by !== me.user_id && p.created_at > seenBoard);
 
   const today = dayKey(now);
-  const myDuel = t.duels.find((d) => d.day === today && d.by === me.user_id);
-  const theirDuel = partner && t.duels.find((d) => d.day === today && d.by === partner.user_id);
+  const myDoodle = t.doodles.find((d) => d.day === today && d.by === me.user_id);
+  const theirDoodle = partner && t.doodles.find((d) => d.day === today && d.by === partner.user_id);
+  const guessedTheirs = !!theirDoodle && t.doodle_guesses.some((g) => g.doodle_id === theirDoodle.id && g.finished_at);
 
   const earned = crowns(t, [me, ...(partner ? [partner] : [])], now);
   const progress = goalProgress(t.goals, [me, ...(partner ? [partner] : [])], earned);
@@ -186,8 +187,8 @@ export default function Home() {
           {newPins.length ? <b>{plural(newPins.length, "new property")} from {them}</b> : <b>{plural(t.pins.length, "pin")}</b>}
         </a>
         <a className="card mini" href="#/play">
-          <small className="kicker">Today's duel</small>
-          <b>{myDuel ? (theirDuel ? "Both done. See who won" : `Done. Waiting for ${them}`) : theirDuel ? `${them} has played. Your turn` : "Not played yet"}</b>
+          <small className="kicker">Today's doodle</small>
+          <b>{theirDoodle && !guessedTheirs ? `${them} drew something. Guess it` : !myDoodle ? "Draw today's word" : guessedTheirs ? "Both done. See who won" : `Drawn. Waiting for ${them}`}</b>
         </a>
       </div>
 

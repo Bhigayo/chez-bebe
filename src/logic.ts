@@ -1,7 +1,7 @@
 // The rules of Chez Bébé: crowns, streaks, the court record, quiet days and the timeline.
 // Worked out from what's stored, so nothing can drift out of step.
 
-import type { Iou, MonthsaryStatus, Thought, PassportMatch, PassportProgress, PassportReady, Swipe, Case, Checkin, Duel, Envelope, Goal, Greeting, Here, KeyDate, Member, Occasion, Tables, VaultKey, VaultUnlock, Who } from "./types";
+import type { Doodle, DoodleGuess, Stroke, Iou, MonthsaryStatus, Thought, PassportMatch, PassportProgress, PassportReady, Swipe, Case, Checkin, Duel, Envelope, Goal, Greeting, Here, KeyDate, Member, Occasion, Tables, VaultKey, VaultUnlock, Who } from "./types";
 
 /** "Today" is the same for both of you: the UK date. */
 export const dayKey = (d: Date | string = new Date()) =>
@@ -93,7 +93,7 @@ export const CROWNS = { checkin: 5, greeting: 10, decree: 10, duel: 20, case: 15
 export function crowns(t: Tables, members: Member[], now = new Date()) {
   const result: Record<string, { total: number; parts: Record<keyof typeof CROWNS, number> }> = {};
   const once = (rows: { by: string; created_at: string }[], by: string) => new Set(rows.filter((r) => r.by === by).map((r) => dayKey(r.created_at))).size;
-  const duel = duelResults(t.duels, members, now).wins;
+  const duel = allDuelWins(t, members, now);
   const court = courtRecord(t.cases, members);
   for (const m of members) {
     const other = partnerOf(members, m.user_id)?.user_id;
@@ -388,3 +388,102 @@ export function weatherWord(code: number): { word: string; draw: "clear" | "clou
 export const thoughtsToday = (rows: Thought[], by: string, now = new Date()) => rows.filter((r) => r.by === by && dayKey(r.created_at) === dayKey(now)).length;
 export const recentThought = (rows: Thought[], from: string, now = new Date(), withinMin = 60) =>
   rows.filter((r) => r.by === from && now.getTime() - Date.parse(r.created_at) < withinMin * 60_000).sort((a, b) => b.created_at.localeCompare(a.created_at))[0] ?? null;
+
+/* ---------------- Daily Doodle ---------------- */
+/** Words to draw: everyday things, plus a few of yours. */
+export const DOODLE_WORDS = [
+  // yours
+  "castle", "jollof", "crown", "gavel", "passport", "suya", "puff puff", "aeroplane", "wedding ring", "good morning", "voice note", "Birmingham", "Abuja", "GTA", "Her Majesty",
+  // everyday
+  "apple", "banana", "pineapple", "watermelon", "pizza", "burger", "ice cream", "cupcake", "doughnut", "popcorn", "egg", "cheese", "carrot", "mushroom", "chilli",
+  "cat", "dog", "fish", "shark", "whale", "octopus", "snail", "spider", "butterfly", "bee", "owl", "penguin", "giraffe", "elephant", "lion", "snake", "frog", "camel", "dinosaur", "unicorn",
+  "house", "bridge", "lighthouse", "tent", "igloo", "pyramid", "windmill", "volcano", "island", "mountain", "rainbow", "tornado", "snowman", "moon", "sun", "star", "cloud", "lightning",
+  "car", "bus", "train", "bicycle", "rocket", "boat", "submarine", "helicopter", "skateboard", "traffic light",
+  "phone", "laptop", "headphones", "camera", "television", "lightbulb", "clock", "key", "lock", "umbrella", "glasses", "backpack", "scissors", "toothbrush", "candle", "balloon", "kite", "gift",
+  "guitar", "drum", "trophy", "football", "basketball", "medal", "dice", "chess", "magnet", "anchor", "compass", "map", "envelope", "stamp", "telescope",
+  "ghost", "robot", "alien", "pirate", "mermaid", "dragon", "wizard", "superhero", "zombie", "vampire",
+  "heart", "kiss", "hug", "sleep", "dream", "rain", "snow", "fire", "smile", "tears", "laugh",
+  "bed", "sofa", "door", "window", "stairs", "ladder", "chair", "mirror", "shower", "fridge", "toaster", "kettle", "teapot",
+  "tree", "flower", "cactus", "palm tree", "leaf", "rose", "sunflower", "mushroom",
+];
+
+/** Three words to choose from (random each time). */
+export function doodleChoices(rand = Math.random) {
+  const pool = [...new Set(DOODLE_WORDS)];
+  const out: string[] = [];
+  while (out.length < 3) {
+    const w = pool[Math.floor(rand() * pool.length)];
+    if (!out.includes(w)) out.push(w);
+  }
+  return out;
+}
+
+/** What's on the paper at a moment in the replay: strokes so far (each cut to that moment), after undos and clears. */
+export function strokesAt(strokes: Stroke[], t = Infinity) {
+  const shown: { c: string; w: number; p: number[] }[] = [];
+  for (const s of strokes) {
+    if (s.k === "u") {
+      if (s.t <= t) shown.pop();
+      continue;
+    }
+    if (s.k === "x") {
+      if (s.t <= t) shown.length = 0;
+      continue;
+    }
+    if (s.p.length < 3 || s.p[2] > t) continue;
+    if (t === Infinity) {
+      shown.push(s);
+      continue;
+    }
+    let end = s.p.length;
+    for (let i = 2; i < s.p.length; i += 3) {
+      if (s.p[i] > t) {
+        end = i - 2;
+        break;
+      }
+    }
+    shown.push({ c: s.c, w: s.w, p: s.p.slice(0, end) });
+  }
+  return shown;
+}
+
+/** Points for guessing right: 100 at once, down to 10, over the drawing plus 30 seconds (the server keeps the real score). */
+export const doodlePoints = (atMs: number, durationMs: number) => Math.max(10, Math.round(100 * (1 - atMs / (durationMs + 30_000))));
+
+/**
+ * Who won each day's doodle. Your score: what you scored guessing theirs, plus half of what they scored guessing yours
+ * (so drawing well pays too). Decided once you've both drawn and both guessed.
+ */
+export function doodleResults(doodles: Doodle[], guesses: DoodleGuess[], members: Member[]) {
+  const days = new Map<string, { score: Record<string, number>; winner: string | null; done: boolean }>();
+  const wins: Record<string, number> = Object.fromEntries(members.map((m) => [m.user_id, 0]));
+  const byDay = new Map<string, Doodle[]>();
+  for (const d of doodles) byDay.set(d.day, [...(byDay.get(d.day) ?? []), d]);
+  for (const [day, list] of byDay) {
+    const score: Record<string, number> = Object.fromEntries(members.map((m) => [m.user_id, 0]));
+    let finished = 0;
+    for (const d of list) {
+      const g = guesses.find((x) => x.doodle_id === d.id && x.finished_at);
+      if (!g) continue;
+      finished++;
+      score[g.by] = (score[g.by] ?? 0) + g.points;
+      score[d.by] = (score[d.by] ?? 0) + Math.floor(g.points / 2);
+    }
+    const done = members.length === 2 && list.length === 2 && finished === 2;
+    let winner: string | null = null;
+    if (done) {
+      const [a, b] = members.map((m) => m.user_id);
+      if (score[a] !== score[b]) winner = score[a] > score[b] ? a : b;
+      if (winner) wins[winner]++;
+    }
+    days.set(day, { score, winner, done });
+  }
+  return { days, wins };
+}
+
+/** Days won in the Duel: the old Sudoku days and the doodle days together. */
+export function allDuelWins(t: Tables, members: Member[], now = new Date()) {
+  const a = duelResults(t.duels, members, now).wins;
+  const b = doodleResults(t.doodles, t.doodle_guesses, members).wins;
+  return Object.fromEntries(members.map((m) => [m.user_id, (a[m.user_id] ?? 0) + (b[m.user_id] ?? 0)]));
+}

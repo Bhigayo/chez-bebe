@@ -11,7 +11,7 @@ Setup is in **SETUP.md**.
 - **Quiet days:** when either of you marks a rough day, banter pauses for them: no new cases, decrees or duel nudges. The other gets "No jokes. Just be there." and an **I'm here** button that softly lights up the other phone.
 - **Court:** either of you files a case; the accused writes the defence; the accuser gives the verdict (guilty, pardon or dismiss) with an optional sentence. An all-time record shows who's always right.
 - **Decrees:** official requests, carried out with one tap.
-- **Duel:** the same Sudoku for both of you every day. Fastest wins, mistakes cost 10 seconds, and your time stays hidden from the other until they finish.
+- **Duel: Daily Doodle.** Each day you each pick a word (or write your own) and get 60 seconds to draw it. The other watches it replay stroke by stroke and guesses, with letter hints halfway and at 80%, and 30 seconds of extra time. Faster guesses score more: you get your guessing points plus half of what they score guessing yours. The word is hidden in the database until they've guessed or given up, and the guessing clock runs on the server. Past drawings stay in the gallery. (Old Sudoku wins still count.)
 - **Board:** castles, houses, places and dreams, with photos and reel links. Any pin can become a goal.
 - **Crowns and goals:** everything you do earns crowns, and they fill the other one's goals: his crowns build her castle, hers build towards GTA 6.
 - **Lore:** quotes, moments, photos and voice notes, numbered from No. 001. Voice notes can come from a screen recording; only the sound is kept, trimmed.

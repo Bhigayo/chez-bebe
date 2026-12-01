@@ -2,9 +2,9 @@
 // browser where you can switch between being him and her, to try both sides.
 
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-import { letterReady, monthsaryNow, passportMatches, passportProgress } from "./logic";
+import { dayKey, doodlePoints, letterReady, monthsaryNow, passportMatches, passportProgress } from "./logic";
 import { COUNTRIES } from "./countries";
-import { emptyTables, TABLES, type MonthsaryAnswer, type MonthsaryStatus, type Choice, type Envelope, type Letter, type LetterContent, type Member, type Occasion, type TableName, type Tables } from "./types";
+import { emptyTables, TABLES, type Stroke, type MonthsaryAnswer, type MonthsaryStatus, type Choice, type Envelope, type Letter, type LetterContent, type Member, type Occasion, type TableName, type Tables } from "./types";
 
 export interface Store {
   demo: boolean;
@@ -45,10 +45,18 @@ export interface Store {
   /* Monthsary */
   /** Your three answers for a month. Sent is sent: they can't be changed. */
   answerMonthsary(month: number, answers: string[]): Promise<void>;
+  /* Daily Doodle */
+  saveDoodle(day: string, word: string, strokes: Stroke[], durationMs: number): Promise<string>;
+  /** Starts your guessing clock (once). Returns when it started. */
+  startGuess(id: string): Promise<string>;
+  /** The word's blanks, with any letters you've earned so far */
+  doodleHint(id: string): Promise<string>;
+  guessDoodle(id: string, guess: string): Promise<{ correct: boolean; word?: string; points?: number; at_ms?: number }>;
+  giveUpDoodle(id: string): Promise<string>;
 }
 
 const ENVELOPE = "id,created_at,by,title,seal,open_on,opened_at,envelope,envelope_photo";
-const NO_DATES: TableName[] = ["settings", "vault_keys", "vault_unlocks", "passport_ready", "passport_trip"];
+const NO_DATES: TableName[] = ["doodle_words", "doodle_guesses", "settings", "vault_keys", "vault_unlocks", "passport_ready", "passport_trip"];
 
 export class ChezError extends Error {}
 
@@ -63,6 +71,12 @@ export function friendly(e: unknown) {
   if (/duplicate key.*duels|duels_day_by/.test(m)) return "You've already played today's puzzle.";
   if (/(monthsary_\w+|ious|thoughts)\b.*(does not exist|schema cache)|(does not exist|schema cache).*(monthsary_|ious|thoughts)/.test(m)) return "Monthsary, IOUs and Same Sky aren't set up yet: run db/migrations/005-monthsary-ious-sky.sql in Supabase.";
   if (/statements\b.*(does not exist|schema cache)|(does not exist|schema cache).*statements/.test(m)) return "Statements aren't set up yet: run db/migrations/006-statements.sql in Supabase.";
+  if (/(doodles|doodle_\w+)\b.*(does not exist|schema cache)|(does not exist|schema cache).*doodle/.test(m)) return "The Doodle isn't set up yet: run db/migrations/007-doodle.sql in Supabase.";
+  if (/duplicate key.*doodles|doodles_day_by/.test(m)) return "You've already drawn today. Come back tomorrow.";
+  if (/ALREADY_GUESSED/.test(m)) return "You've already had your go at this one.";
+  if (/WRONG_DAY/.test(m)) return "That day's doodle has closed. Try today's.";
+  if (/BAD_WORD/.test(m)) return "That word won't work. Letters and numbers only, up to 40.";
+  if (/TOO_MANY/.test(m)) return "That's enough guesses for one drawing.";
   if (/duplicate key.*monthsary|monthsary_answers_pkey/.test(m)) return "You've already answered this month.";
   if (/IOU_CLOSED/.test(m)) return "That IOU is already settled.";
   if (/passport_\w+.*(does not exist|schema cache)|(does not exist|schema cache).*passport_/.test(m)) return "Passport isn't set up yet: run db/migrations/004-passport.sql in Supabase.";
@@ -123,7 +137,7 @@ function supabaseStore(url: string, key: string): Store {
           const r = NO_DATES.includes(name) ? await q : await q.order("created_at", { ascending: true });
           // Passport arrived later: until its SQL has been run, the rest of the house still works
           // (and the same for anything newer)
-          if (r.error && (name.startsWith("passport_") || name.startsWith("monthsary_") || name === "ious" || name === "thoughts" || name === "statements")) return;
+          if (r.error && (name.startsWith("passport_") || name.startsWith("monthsary_") || name === "ious" || name === "thoughts" || name === "statements" || name.startsWith("doodle"))) return;
           (t as Record<string, unknown>)[name] = check(r) ?? [];
         }),
         (async () => {
@@ -229,6 +243,21 @@ function supabaseStore(url: string, key: string): Store {
     async answerMonthsary(month, answers) {
       check(await sb.from("monthsary_answers").insert({ month, answers }));
     },
+    async saveDoodle(day, word, strokes, durationMs) {
+      return check(await sb.rpc("doodle_save", { p_day: day, p_word: word, p_strokes: strokes, p_duration: Math.round(durationMs) })) as string;
+    },
+    async startGuess(id) {
+      return check(await sb.rpc("doodle_start", { p_id: id })) as string;
+    },
+    async doodleHint(id) {
+      return check(await sb.rpc("doodle_hint", { p_id: id })) as string;
+    },
+    async guessDoodle(id, guess) {
+      return check(await sb.rpc("doodle_guess", { p_id: id, p_guess: guess })) as { correct: boolean; word?: string; points?: number; at_ms?: number };
+    },
+    async giveUpDoodle(id) {
+      return check(await sb.rpc("doodle_give_up", { p_id: id })) as string;
+    },
   };
 }
 
@@ -291,7 +320,7 @@ function demoSeed(): Tables {
   t.lore = [
     { ...base(DEMO_HIM, at(1)), kind: "quote", text: "your efforts have been noted, citizen", said_by: "her", image: null, audio: null, trim_start: null, trim_end: null, peaks: null, happened_on: null },
     { ...base(DEMO_HIM, at(2)), kind: "quote", text: "yet? … there it is", said_by: "her", image: null, audio: null, trim_start: null, trim_end: null, peaks: null, happened_on: null },
-    { ...base(DEMO_HER, at(4)), kind: "moment", text: "He learned Sudoku. For me. Allegedly.", said_by: null, image: null, audio: null, trim_start: null, trim_end: null, peaks: null, happened_on: null },
+    { ...base(DEMO_HER, at(4)), kind: "moment", text: "He drew a castle. It was, allegedly, a castle.", said_by: null, image: null, audio: null, trim_start: null, trim_end: null, peaks: null, happened_on: null },
   ];
   t.greetings = [1, 2, 3].map((d) => ({ ...base(DEMO_HIM, at(d, 8)), text: "Good morning to Her Imperial Majesty.", reply: "Acknowledged.", replied_at: at(d, 9) }));
   t.saved_notes = [{ ...base(DEMO_HIM, at(5)), text: "I love you so much. My day isn't the best, but I hope yours is going better. How's it going?" }];
@@ -330,6 +359,22 @@ function demoSeed(): Tables {
     { ...base(DEMO_HER, at(4, 21)), owed_by: "him", what: "A plate of jollof, made by you", why: "Lost the duel. Twice.", status: "accepted", answered_at: at(4, 22), paid_at: null },
     { ...base(DEMO_HIM, at(3, 20)), owed_by: "her", what: "One whole day of no teasing", why: "Lost the bet about the castle", status: "accepted", answered_at: at(3, 21), paid_at: null },
     { ...base(DEMO_HER, at(0, 8)), owed_by: "him", what: "A forehead kiss", why: "Admitted I was right", status: "pending", answered_at: null, paid_at: null },
+  ];
+  // Doodles: hers for today is waiting to be guessed; yesterday's are both done
+  const today = dayKey(new Date());
+  const yesterday = dayKey(new Date(Date.now() - 86400_000));
+  const hers = { ...base(DEMO_HER, at(0, 8)), day: today, strokes: demoCastle(), duration_ms: 41000, mask: "______" };
+  const sunHer = { ...base(DEMO_HER, at(1, 9)), day: yesterday, strokes: demoSun(), duration_ms: 18000, mask: "___" };
+  const houseHim = { ...base(DEMO_HIM, at(1, 20)), day: yesterday, strokes: demoHouse(), duration_ms: 24000, mask: "_____" };
+  t.doodles = [sunHer, houseHim, hers];
+  t.doodle_words = [
+    { doodle_id: hers.id, word: "castle" },
+    { doodle_id: sunHer.id, word: "sun" },
+    { doodle_id: houseHim.id, word: "house" },
+  ];
+  t.doodle_guesses = [
+    { doodle_id: sunHer.id, by: DEMO_HIM, started_at: at(1, 21), guesses: [{ g: "flower", at: 4000 }, { g: "sun", at: 7000 }], solved: true, at_ms: 7000, points: 85, finished_at: at(1, 21) },
+    { doodle_id: houseHim.id, by: DEMO_HER, started_at: at(1, 22), guesses: [{ g: "shed", at: 9000 }, { g: "hut", at: 12000 }, { g: "house", at: 15000 }], solved: true, at_ms: 15000, points: 72, finished_at: at(1, 22) },
   ];
   // Her answers for this month are in, so his reveal can happen
   const m = monthsaryNow("2026-11-01");
@@ -408,6 +453,8 @@ function demoStore(): Store {
       t.monthsary_status = monthsaryStatus(t.monthsary_answers);
       const both = (month: number) => t.monthsary_status.filter((x) => x.month === month).length >= 2;
       t.monthsary_answers = t.monthsary_answers.filter((a) => a.by === as() || both(a.month));
+      // Doodle words: yours, and theirs once you've guessed or given up
+      t.doodle_words = t.doodle_words.filter((w) => t.doodles.find((d) => d.id === w.doodle_id)?.by === as() || t.doodle_guesses.some((g) => g.doodle_id === w.doodle_id && g.by === as() && g.finished_at));
       // Drafts are only yours
       t.statements = t.statements.filter((x) => x.filed_at || x.by === as());
       return t;
@@ -532,6 +579,61 @@ function demoStore(): Store {
       save(t);
       return t.passport_trip[0]?.country ?? null;
     },
+    async saveDoodle(day, word, strokes, durationMs) {
+      const t = load();
+      if (t.doodles.some((d) => d.by === as() && d.day === day)) throw new ChezError(friendly("doodles_day_by"));
+      const id = crypto.randomUUID();
+      t.doodles.push({ id, by: as(), created_at: new Date().toISOString(), day, strokes, duration_ms: Math.round(durationMs), mask: word.replace(/\S/g, "_") });
+      t.doodle_words.push({ doodle_id: id, word });
+      save(t);
+      return id;
+    },
+    async startGuess(id) {
+      const t = load();
+      let g = t.doodle_guesses.find((x) => x.doodle_id === id);
+      if (!g) {
+        g = { doodle_id: id, by: as(), started_at: new Date().toISOString(), guesses: [], solved: null, at_ms: null, points: 0, finished_at: null };
+        t.doodle_guesses.push(g);
+        save(t);
+      }
+      return g.started_at;
+    },
+    async doodleHint(id) {
+      const t = load();
+      const d = t.doodles.find((x) => x.id === id)!;
+      const g = t.doodle_guesses.find((x) => x.doodle_id === id)!;
+      const w = t.doodle_words.find((x) => x.doodle_id === id)!.word;
+      if (g.finished_at) return w;
+      const elapsed = Date.now() - Date.parse(g.started_at);
+      const n = Math.min((elapsed >= d.duration_ms * 0.5 ? 1 : 0) + (elapsed >= d.duration_ms * 0.8 ? 1 : 0), Math.max(w.replace(/\s/g, "").length - 1, 0));
+      const picks = [1, Math.ceil(w.length / 2) + 1];
+      return [...w].map((ch, i) => (/\s/.test(ch) ? " " : (n >= 1 && i + 1 === picks[0]) || (n >= 2 && i + 1 === picks[1]) ? ch : "_")).join("");
+    },
+    async guessDoodle(id, guess) {
+      const t = load();
+      const d = t.doodles.find((x) => x.id === id)!;
+      const g = t.doodle_guesses.find((x) => x.doodle_id === id);
+      if (!g || g.by !== as()) throw new ChezError("That isn't yours to guess.");
+      if (g.finished_at) throw new ChezError(friendly("ALREADY_GUESSED"));
+      const w = t.doodle_words.find((x) => x.doodle_id === id)!.word;
+      const norm = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+      const ms = Date.now() - Date.parse(g.started_at);
+      g.guesses.push({ g: guess.trim(), at: ms });
+      if (norm(guess) === norm(w)) {
+        Object.assign(g, { solved: true, at_ms: ms, points: doodlePoints(ms, d.duration_ms), finished_at: new Date().toISOString() });
+        save(t);
+        return { correct: true, word: w, points: g.points, at_ms: ms };
+      }
+      save(t);
+      return { correct: false };
+    },
+    async giveUpDoodle(id) {
+      const t = load();
+      const g = t.doodle_guesses.find((x) => x.doodle_id === id && x.by === as());
+      if (g && !g.finished_at) Object.assign(g, { solved: false, points: 0, finished_at: new Date().toISOString() });
+      save(t);
+      return t.doodle_words.find((x) => x.doodle_id === id)!.word;
+    },
     async answerMonthsary(month, answers) {
       const t = load();
       if (t.monthsary_answers.some((a) => a.by === as() && a.month === month)) throw new ChezError(friendly("monthsary_answers_pkey"));
@@ -596,3 +698,48 @@ export function makeStore(): Store {
 }
 
 export const store = makeStore();
+
+/* Demo drawings, made of straight lines drawn at a steady pace */
+function demoLines(lines: { c: string; w: number; pts: [number, number][] }[]): Stroke[] {
+  let t = 300;
+  return lines.map(({ c, w, pts }) => {
+    const p: number[] = [];
+    for (let i = 0; i < pts.length; i++) {
+      const [x, y] = pts[i];
+      if (i > 0) {
+        const [px, py] = pts[i - 1];
+        const steps = Math.max(1, Math.round(Math.hypot(x - px, y - py) / 25));
+        for (let k = 1; k <= steps; k++) p.push(Math.round(px + ((x - px) * k) / steps), Math.round(py + ((y - py) * k) / steps), (t += 28));
+      } else p.push(x, y, t);
+    }
+    t += 400;
+    return { k: "s" as const, c, w, p };
+  });
+}
+const INK = "#241e17";
+function demoCastle() {
+  return demoLines([
+    { c: INK, w: 12, pts: [[180, 820], [180, 420], [260, 420], [260, 370], [320, 370], [320, 420], [400, 420], [400, 370], [460, 370], [460, 420], [540, 420], [540, 370], [600, 370], [600, 420], [680, 420], [680, 370], [740, 370], [740, 420], [820, 420], [820, 820], [180, 820]] },
+    { c: INK, w: 12, pts: [[430, 820], [430, 660], [500, 600], [570, 660], [570, 820]] },
+    { c: INK, w: 12, pts: [[500, 370], [500, 180]] },
+    { c: "#d64545", w: 14, pts: [[500, 180], [610, 215], [500, 250]] },
+    { c: "#3a6fd8", w: 10, pts: [[260, 520], [320, 520], [320, 600], [260, 600], [260, 520]] },
+    { c: "#3a6fd8", w: 10, pts: [[680, 520], [740, 520], [740, 600], [680, 600], [680, 520]] },
+  ]);
+}
+function demoSun() {
+  const ring: [number, number][] = Array.from({ length: 25 }, (_, i) => [500 + 160 * Math.cos((i / 24) * 2 * Math.PI), 500 + 160 * Math.sin((i / 24) * 2 * Math.PI)]);
+  const rays = Array.from({ length: 8 }, (_, i) => {
+    const a = (i / 8) * 2 * Math.PI;
+    return { c: "#f08c3a", w: 14, pts: [[500 + 220 * Math.cos(a), 500 + 220 * Math.sin(a)], [500 + 330 * Math.cos(a), 500 + 330 * Math.sin(a)]] as [number, number][] };
+  });
+  return demoLines([{ c: "#f2c94c", w: 30, pts: ring }, ...rays]);
+}
+function demoHouse() {
+  return demoLines([
+    { c: INK, w: 12, pts: [[250, 820], [250, 480], [750, 480], [750, 820], [250, 820]] },
+    { c: "#7a1f3d", w: 14, pts: [[200, 500], [500, 230], [800, 500]] },
+    { c: INK, w: 12, pts: [[440, 820], [440, 640], [560, 640], [560, 820]] },
+    { c: "#3a6fd8", w: 10, pts: [[300, 540], [390, 540], [390, 620], [300, 620], [300, 540]] },
+  ]);
+}

@@ -66,6 +66,12 @@ const paths: Record<string, ReactNode> = {
   ),
   trash: <path d="M5 7h14M10 7V4.5h4V7M7 7l1 13h8l1-13" />,
   check: <path d="m5 12.5 4.5 4.5L19 7.5" />,
+  pen: (
+    <>
+      <path d="M4 20l1-4L16.5 4.5a2.1 2.1 0 0 1 3 3L8 19z" />
+      <path d="M14.5 6.5l3 3" />
+    </>
+  ),
   iou: (
     <>
       <path d="M6 3h12v18l-2-1.5-2 1.5-2-1.5-2 1.5-2-1.5L6 21z" />
