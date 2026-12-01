@@ -91,6 +91,20 @@ export type PassportProgress = { who: Who; swiped: number; sealed: boolean; supe
 export type PassportReady = { user_id: string; at: string };
 export type PassportTrip = { country: string; drawn_at: string };
 
+/* Monthsary. Their answers only arrive once you've both answered that month. */
+export type MonthsaryAnswer = { by: string; month: number; answers: string[]; created_at: string };
+export type MonthsaryStatus = { who: Who; month: number; at: string };
+
+/* IOUs. owed_by: who owes it. The other one accepts it; the one who's owed marks it paid. */
+export type IouStatus = "pending" | "accepted" | "declined" | "paid";
+export type Iou = Row & { owed_by: Who; what: string; why: string | null; status: IouStatus; answered_at: string | null; paid_at: string | null };
+
+/* Same Sky */
+/** "Thinking of you" */
+export type Thought = Row;
+/** Where each of you is, kept in settings as sky:him and sky:her */
+export type Place = { name: string; country: string | null; lat: number; lon: number; tz: string };
+
 export type Tables = {
   checkins: Checkin[];
   greetings: Greeting[];
@@ -112,9 +126,13 @@ export type Tables = {
   passport_trip: PassportTrip[];
   passport_matches: PassportMatch[];
   passport_progress: PassportProgress[];
+  monthsary_answers: MonthsaryAnswer[];
+  monthsary_status: MonthsaryStatus[];
+  ious: Iou[];
+  thoughts: Thought[];
 };
 export type TableName = keyof Tables;
-export const TABLES: TableName[] = ["checkins", "greetings", "cases", "decrees", "pins", "goals", "duels", "lore", "dates", "here", "saved_notes", "settings", "vault_letters", "vault_keys", "vault_unlocks", "passport_swipes", "passport_ready", "passport_trip"];
+export const TABLES: TableName[] = ["checkins", "greetings", "cases", "decrees", "pins", "goals", "duels", "lore", "dates", "here", "saved_notes", "settings", "vault_letters", "vault_keys", "vault_unlocks", "passport_swipes", "passport_ready", "passport_trip", "monthsary_answers", "ious", "thoughts"];
 
 export const emptyTables = (): Tables => ({
   checkins: [],
@@ -137,4 +155,8 @@ export const emptyTables = (): Tables => ({
   passport_trip: [],
   passport_matches: [],
   passport_progress: [],
+  monthsary_answers: [],
+  monthsary_status: [],
+  ious: [],
+  thoughts: [],
 });

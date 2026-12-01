@@ -1,17 +1,18 @@
 import { useState } from "react";
 import { useChez } from "./data";
+import { MonthsaryList } from "./Monthsary";
 import { label } from "./Home";
 import { dayKey, plural, together, upcoming } from "./logic";
 import { store } from "./store";
 import { Icon, prettyDate, Sheet, shrinkPhoto, StoredImage, useAction, Voice, VoiceMaker, type VoiceResult } from "./ui";
 import type { KeyDate, Lore, Who } from "./types";
 
-export default function Us({ tab }: { tab: "lore" | "timeline" }) {
+export default function Us({ tab }: { tab: "lore" | "timeline" | "monthsary" }) {
   return (
     <div className="page us">
       <header className="page-head">
         <p className="kicker">Us</p>
-        <h1>{tab === "lore" ? "The Lore" : "Timeline"}</h1>
+        <h1>{tab === "lore" ? "The Lore" : tab === "timeline" ? "Timeline" : "Monthsary"}</h1>
         <nav className="seg">
           <a href="#/us" className={tab === "lore" ? "on" : ""}>
             Lore
@@ -19,9 +20,12 @@ export default function Us({ tab }: { tab: "lore" | "timeline" }) {
           <a href="#/us/timeline" className={tab === "timeline" ? "on" : ""}>
             Timeline
           </a>
+          <a href="#/us/monthsary" className={tab === "monthsary" ? "on" : ""}>
+            Monthsary
+          </a>
         </nav>
       </header>
-      {tab === "lore" ? <LoreList /> : <Timeline />}
+      {tab === "lore" ? <LoreList /> : tab === "timeline" ? <Timeline /> : <MonthsaryList />}
     </div>
   );
 }

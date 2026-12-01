@@ -81,12 +81,14 @@ export function HouseGuide({ first }: { first?: boolean }) {
     ["start", "First things"],
     ["home", "Home"],
     ["day", "Your day"],
+    ["sky", "Same Sky"],
     ["court", "The Court"],
     ["duel", "The Duel"],
     ["board", "The Board"],
     ["passport", "Passport"],
     ["crowns", "Crowns"],
     ["us", "Lore & Timeline"],
+    ["monthsary", "Monthsary"],
     ["settings", "Settings"],
     ["rules", "House rules"],
   ];
@@ -155,6 +157,18 @@ export function HouseGuide({ first }: { first?: boolean }) {
         </p>
       </Section>
 
+      <Section id="sky" icon="us" title="Same Sky">
+        <p>On Home: your time and weather next to {them}'s, as two little skies that change with the time of day: sunrise, daytime, sunset and night, with clouds or rain when there are.</p>
+        <ul>
+          <li>
+            <b>Set your city</b> the first time (just your city, nothing more precise). You can change it any time.
+          </li>
+          <li>
+            <b>Thinking of you</b> is one tap. {them}'s phone gets a notification, and their Same Sky glows for an hour. No need to reply.
+          </li>
+        </ul>
+      </Section>
+
       <Section id="court" icon="gavel" title="The Court">
         <p>Where disagreements are settled, officially.</p>
         <ol className="steps">
@@ -169,6 +183,9 @@ export function HouseGuide({ first }: { first?: boolean }) {
         <p>The record at the top keeps score of who's won the most. Neither of you can write the other's part: the court is fair (in theory).</p>
         <p>
           <b>Decrees</b> (the second tab in the Court) are official requests: <i>"A good morning before 9am."</i> The other taps <b>Done</b> when it's carried out.
+        </p>
+        <p>
+          <b>IOUs</b> (the third tab) are for lost bets, dares and "you owe me". Write one either way ("{them} owes me" or "I owe {them}"); the other has to <b>Accept</b> it before it counts. Only the one who's owed can mark it <b>paid</b>. Decline one you're owed? It can be taken to court. Everything outstanding gets paid the first time you're in the same room.
         </p>
       </Section>
 
@@ -257,6 +274,17 @@ export function HouseGuide({ first }: { first?: boolean }) {
         <p>
           <b>The Timeline</b> has your dates: when you matched, your anniversary (celebrated every month), how long you've been together, and one date still to be decided: <i>the first time in the same room</i>.
         </p>
+      </Section>
+
+      <Section id="monthsary" icon="seal" title="Monthsary">
+        <p>On your anniversary day every month, three new questions arrive on Home: one looking back, one to confess, one looking ahead.</p>
+        <ul>
+          <li>Answer them in secret. Once sent, your answers are sealed: no changes.</li>
+          <li>Nothing opens until you've both answered, not even for the house. Then the answers sit side by side.</li>
+          <li>
+            Every month is kept in <b>Us → Monthsary</b>.
+          </li>
+        </ul>
       </Section>
 
       <Section id="settings" icon="gear" title="Settings">

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { deckFor, passportMatches, passportProgress, keysTurned, letterReady, caseWinner, courtRecord, crowns, dayKey, duelResults, goalProgress, greetingStreak, isQuiet, recentHere, together, upcoming } from "./logic";
+import { apart, clockIn, iouTally, monthsaryDate, monthsaryNow, monthsaryQuestions, monthsaryState, recentThought, skyPhase, thoughtsToday, tzOffset, weatherWord, deckFor, passportMatches, passportProgress, keysTurned, letterReady, caseWinner, courtRecord, crowns, dayKey, duelResults, goalProgress, greetingStreak, isQuiet, recentHere, together, upcoming } from "./logic";
 import { countSolutions, puzzleFor } from "./sudoku";
-import { emptyTables, type Case, type Checkin, type Duel, type Goal, type Greeting, type KeyDate, type Member } from "./types";
+import { emptyTables, type Iou, type Case, type Checkin, type Duel, type Goal, type Greeting, type KeyDate, type Member } from "./types";
 
 const HIM = "u-him";
 const HER = "u-her";
@@ -154,5 +154,82 @@ describe("passport", () => {
     expect(deckFor(HIM, codes)).toEqual(deckFor(HIM, codes));
     expect(deckFor(HIM, codes)).not.toEqual(deckFor(HER, codes));
     expect([...deckFor(HER, codes)].sort()).toEqual([...codes].sort());
+  });
+});
+
+describe("monthsary", () => {
+  it("comes on the same day every month, starting a month after the anniversary", () => {
+    expect(monthsaryNow("2026-11-01", new Date("2026-10-31T12:00:00Z"))).toBeNull();
+    expect(monthsaryNow("2026-11-01", new Date("2026-11-20T12:00:00Z"))).toBeNull();
+    expect(monthsaryNow("2026-11-01", new Date("2026-12-01T09:00:00Z"))).toEqual({ month: 1, date: "2026-12-01", today: true });
+    expect(monthsaryNow("2026-11-01", new Date("2026-12-15T09:00:00Z"))).toEqual({ month: 1, date: "2026-12-01", today: false });
+    expect(monthsaryNow("2026-11-01", new Date("2027-01-01T00:30:00Z"))?.month).toBe(2);
+    expect(monthsaryNow("2026-11-01", new Date("2027-11-01T10:00:00Z"))).toEqual({ month: 12, date: "2027-11-01", today: true });
+    // UK midnight, not UTC: 23:30 UTC on 30 June is already 1 July in London
+    expect(monthsaryNow("2026-11-01", new Date("2027-06-30T23:30:00Z"))?.today).toBe(true);
+    expect(monthsaryNow(null)).toBeNull();
+  });
+
+  it("works out each month's date, the 28th at most", () => {
+    expect(monthsaryDate("2026-11-01", 2)).toBe("2027-01-01");
+    expect(monthsaryDate("2026-01-31", 1)).toBe("2026-02-28");
+  });
+
+  it("asks three new questions every month", () => {
+    const seen = new Set<string>();
+    for (let m = 1; m <= 12; m++) for (const q of monthsaryQuestions(m)) seen.add(q);
+    expect(seen.size).toBe(36);
+    expect(monthsaryQuestions(1)).toEqual(["Best moment this month", "Something you've never told me", "One thing I want us to do next month"]);
+  });
+
+  it("knows who has answered", () => {
+    const status = [{ who: "her" as const, month: 1, at: "x" }];
+    expect(monthsaryState(status, 1, "him")).toEqual({ mine: false, theirs: true, both: false });
+    expect(monthsaryState([...status, { who: "him", month: 1, at: "y" }], 1, "him").both).toBe(true);
+    expect(monthsaryState(status, 2, "her").mine).toBe(false);
+  });
+});
+
+describe("ious", () => {
+  it("counts only what's accepted and not paid", () => {
+    const iou = (owed_by: "her" | "him", status: Iou["status"]): Iou => ({ id: Math.random().toString(), created_at: "", by: HIM, owed_by, what: "x", why: null, status, answered_at: null, paid_at: null });
+    expect(iouTally([iou("him", "accepted"), iou("him", "accepted"), iou("her", "accepted"), iou("her", "pending"), iou("him", "paid"), iou("her", "declined")])).toEqual({ him: 2, her: 1 });
+  });
+});
+
+describe("same sky", () => {
+  const winter = new Date("2026-12-01T10:12:00Z");
+  const summer = new Date("2027-07-01T10:12:00Z");
+  it("knows the time where each of you is", () => {
+    expect(tzOffset("Europe/London", winter)).toBe(0);
+    expect(tzOffset("Europe/London", summer)).toBe(60);
+    expect(tzOffset("Africa/Lagos", winter)).toBe(60);
+    expect(clockIn("Africa/Lagos", winter)).toBe("11:12");
+    expect(clockIn("Europe/London", summer)).toBe("11:12");
+  });
+
+  it("says how far apart you are", () => {
+    expect(apart("Europe/London", "Africa/Lagos", winter)).toBe("1 hour ahead of you");
+    expect(apart("Europe/London", "Africa/Lagos", summer)).toBe("the same time as you");
+    expect(apart("Africa/Lagos", "Europe/London", winter)).toBe("1 hour behind you");
+    expect(apart("Europe/London", "Asia/Kolkata", winter)).toBe("5 hours 30 minutes ahead of you");
+  });
+
+  it("paints the sky for the time of day", () => {
+    expect(skyPhase(12 * 60, 420, 1080)).toBe("day");
+    expect(skyPhase(2 * 60, 420, 1080)).toBe("night");
+    expect(skyPhase(430, 420, 1080)).toBe("dawn");
+    expect(skyPhase(1070, 420, 1080)).toBe("dusk");
+    expect(weatherWord(0).draw).toBe("clear");
+    expect(weatherWord(63).word).toBe("Rain");
+    expect(weatherWord(95).draw).toBe("storm");
+  });
+
+  it("counts 'thinking of you' for today, and shows the latest for an hour", () => {
+    const t = (by: string, iso: string) => ({ id: iso, by, created_at: iso });
+    const rows = [t(HER, "2026-12-10T14:30:00Z"), t(HER, "2026-12-10T09:00:00Z"), t(HER, "2026-12-09T22:00:00Z"), t(HIM, "2026-12-10T13:00:00Z")];
+    expect(thoughtsToday(rows, HER, now)).toBe(2);
+    expect(recentThought(rows, HER, now)?.created_at).toBe("2026-12-10T14:30:00Z");
+    expect(recentThought(rows, HIM, now)).toBeNull();
   });
 });

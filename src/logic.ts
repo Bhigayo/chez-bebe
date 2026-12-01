@@ -1,7 +1,7 @@
 // The rules of Chez Bébé: crowns, streaks, the court record, quiet days and the timeline.
 // Worked out from what's stored, so nothing can drift out of step.
 
-import type { PassportMatch, PassportProgress, PassportReady, Swipe, Case, Checkin, Duel, Envelope, Goal, Greeting, Here, KeyDate, Member, Occasion, Tables, VaultKey, VaultUnlock, Who } from "./types";
+import type { Iou, MonthsaryStatus, Thought, PassportMatch, PassportProgress, PassportReady, Swipe, Case, Checkin, Duel, Envelope, Goal, Greeting, Here, KeyDate, Member, Occasion, Tables, VaultKey, VaultUnlock, Who } from "./types";
 
 /** "Today" is the same for both of you: the UK date. */
 export const dayKey = (d: Date | string = new Date()) =>
@@ -239,3 +239,152 @@ export function deckFor<T>(userId: string, items: T[]): T[] {
   }
   return out;
 }
+
+/* ---------------- Monthsary ---------------- */
+/** Three questions a month: one looking back, one to confess, one looking ahead. A new set every month. */
+export const MONTHSARY_QUESTIONS = {
+  back: [
+    "Best moment this month",
+    "When did you laugh hardest at me this month?",
+    "A message from me this month that you read more than once",
+    "When did you miss me most this month?",
+    "The moment you felt closest to me this month",
+    "A small thing I did that made your day",
+    "When were you most proud of me this month?",
+    "The funniest argument we had this month",
+    "Your favourite voice note from me this month",
+    "Something from this month you'll want to remember in ten years",
+    "What surprised you most about us this month?",
+    "Something I did this month that you never mentioned",
+  ],
+  tell: [
+    "Something you've never told me",
+    "Something you pretended not to care about",
+    "A time you were right but let me win",
+    "Something you've been meaning to ask me",
+    "A habit of mine you secretly like",
+    "What you really thought the first time we spoke",
+    "Something you've looked up because of me",
+    "A guilty plea you've been holding back",
+    "Something you want me to know but never say",
+    "The thing I do that makes you smile when I'm not looking",
+    "Something you're a little nervous about",
+    "Something you'd change about how we talk",
+  ],
+  ahead: [
+    "One thing I want us to do next month",
+    "A promise for the month ahead",
+    "Something you want me to do more of",
+    "A place we should add to the Board",
+    "A decree you're planning to issue",
+    "Something you want to do the first time we're in the same room",
+    "A goal for us next month",
+    "A question you want me to answer next month",
+    "A small tradition we should start",
+    "What should we celebrate next month?",
+    "One thing you'd plan for our first day together",
+    "Something you want to learn about me",
+  ],
+};
+
+export const monthsaryQuestions = (month: number): [string, string, string] => {
+  const i = (month - 1) % 12;
+  return [MONTHSARY_QUESTIONS.back[i], MONTHSARY_QUESTIONS.tell[i], MONTHSARY_QUESTIONS.ahead[i]];
+};
+
+/** The date of a month's monthsary: the same day as the anniversary, n months on (the 28th at most). */
+export function monthsaryDate(anniversary: string, month: number) {
+  const day = Math.min(Number(anniversary.slice(8, 10)), 28);
+  const total = Number(anniversary.slice(0, 4)) * 12 + Number(anniversary.slice(5, 7)) - 1 + month;
+  return `${Math.floor(total / 12)}-${String((total % 12) + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+}
+
+/** This month's monthsary: which one it is, and whether today is the day. Null before the first one. */
+export function monthsaryNow(anniversary: string | null, now = new Date()) {
+  if (!anniversary) return null;
+  const today = dayKey(now);
+  let month = 0;
+  while (monthsaryDate(anniversary, month + 1) <= today) month++;
+  if (month < 1) return null;
+  const date = monthsaryDate(anniversary, month);
+  return { month, date, today: date === today };
+}
+
+/** Who has answered a month. Their answers only show once both have. */
+export function monthsaryState(status: MonthsaryStatus[], month: number, me: Who) {
+  const mine = status.some((s) => s.month === month && s.who === me);
+  const theirs = status.some((s) => s.month === month && s.who !== me);
+  return { mine, theirs, both: mine && theirs };
+}
+
+/* ---------------- IOUs ---------------- */
+/** How many each of you still owes: accepted and not yet paid. */
+export function iouTally(ious: Iou[]): Record<Who, number> {
+  const out: Record<Who, number> = { her: 0, him: 0 };
+  for (const i of ious) if (i.status === "accepted") out[i.owed_by]++;
+  return out;
+}
+/** The one who's owed: the other one from whoever owes it. */
+export const owedTo = (i: Pick<Iou, "owed_by">): Who => (i.owed_by === "her" ? "him" : "her");
+
+/* ---------------- Same Sky ---------------- */
+/** Minutes ahead of UTC in a time zone, right now. */
+export function tzOffset(tz: string, now = new Date()) {
+  try {
+    const parts = Object.fromEntries(
+      new Intl.DateTimeFormat("en-US", { timeZone: tz, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" })
+        .formatToParts(now)
+        .map((p) => [p.type, p.value]),
+    );
+    const local = Date.UTC(+parts.year, +parts.month - 1, +parts.day, +parts.hour, +parts.minute);
+    return Math.round((local - Math.floor(now.getTime() / 60_000) * 60_000) / 60_000);
+  } catch {
+    return 0;
+  }
+}
+
+/** "1 hour ahead of you", "30 minutes behind you", or "the same time as you". */
+export function apart(myTz: string, theirTz: string, now = new Date()) {
+  const diff = tzOffset(theirTz, now) - tzOffset(myTz, now);
+  if (diff === 0) return "the same time as you";
+  const h = Math.floor(Math.abs(diff) / 60);
+  const m = Math.abs(diff) % 60;
+  const amount = [h ? plural(h, "hour") : "", m ? plural(m, "minute") : ""].filter(Boolean).join(" ");
+  return `${amount} ${diff > 0 ? "ahead of" : "behind"} you`;
+}
+
+/** Minutes past midnight in a time zone. */
+export const localMinutes = (tz: string, now = new Date()) => {
+  const utc = now.getUTCHours() * 60 + now.getUTCMinutes();
+  return (((utc + tzOffset(tz, now)) % 1440) + 1440) % 1440;
+};
+export const clockIn = (tz: string, now = new Date()) => {
+  const m = localMinutes(tz, now);
+  return `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+};
+
+export type Phase = "night" | "dawn" | "day" | "dusk";
+/** Night, dawn, day or dusk, from the local time and that day's sunrise and sunset (minutes past midnight). */
+export function skyPhase(minutes: number, sunrise = 390, sunset = 1110): Phase {
+  if (Math.abs(minutes - sunrise) <= 40) return "dawn";
+  if (Math.abs(minutes - sunset) <= 40) return "dusk";
+  return minutes > sunrise && minutes < sunset ? "day" : "night";
+}
+
+/** Open-Meteo's weather codes, in words, plus what to draw. */
+export function weatherWord(code: number): { word: string; draw: "clear" | "cloud" | "rain" | "storm" | "snow" | "fog" } {
+  if (code === 0) return { word: "Clear", draw: "clear" };
+  if (code <= 2) return { word: "A few clouds", draw: "cloud" };
+  if (code === 3) return { word: "Cloudy", draw: "cloud" };
+  if (code === 45 || code === 48) return { word: "Foggy", draw: "fog" };
+  if (code >= 51 && code <= 57) return { word: "Drizzle", draw: "rain" };
+  if ((code >= 61 && code <= 67) || (code >= 80 && code <= 82)) return { word: "Rain", draw: "rain" };
+  if ((code >= 71 && code <= 77) || code === 85 || code === 86) return { word: "Snow", draw: "snow" };
+  if (code >= 95) return { word: "Thunder", draw: "storm" };
+  return { word: "Mixed", draw: "cloud" };
+}
+
+/** "Thinking of you"s sent today (UK day), and the latest from someone in the last hour. */
+export const thoughtsToday = (rows: Thought[], by: string, now = new Date()) => rows.filter((r) => r.by === by && dayKey(r.created_at) === dayKey(now)).length;
+export const recentThought = (rows: Thought[], from: string, now = new Date(), withinMin = 60) =>
+  rows.filter((r) => r.by === from && now.getTime() - Date.parse(r.created_at) < withinMin * 60_000).sort((a, b) => b.created_at.localeCompare(a.created_at))[0] ?? null;

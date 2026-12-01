@@ -2,9 +2,9 @@
 // browser where you can switch between being him and her, to try both sides.
 
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-import { letterReady, passportMatches, passportProgress } from "./logic";
+import { letterReady, monthsaryNow, passportMatches, passportProgress } from "./logic";
 import { COUNTRIES } from "./countries";
-import { emptyTables, TABLES, type Choice, type Envelope, type Letter, type LetterContent, type Member, type Occasion, type TableName, type Tables } from "./types";
+import { emptyTables, TABLES, type MonthsaryAnswer, type MonthsaryStatus, type Choice, type Envelope, type Letter, type LetterContent, type Member, type Occasion, type TableName, type Tables } from "./types";
 
 export interface Store {
   demo: boolean;
@@ -42,6 +42,9 @@ export interface Store {
   unswipe(country: string): Promise<void>;
   /** Seal your passport. Returns the first trip once you've both sealed yours. */
   sealPassport(): Promise<string | null>;
+  /* Monthsary */
+  /** Your three answers for a month. Sent is sent: they can't be changed. */
+  answerMonthsary(month: number, answers: string[]): Promise<void>;
 }
 
 const ENVELOPE = "id,created_at,by,title,seal,open_on,opened_at,envelope,envelope_photo";
@@ -58,6 +61,9 @@ export function friendly(e: unknown) {
   if (/ALREADY_RULED/.test(m)) return "The court has already ruled on this case.";
   if (/STILL_SEALED/.test(m)) return "Not yet. This one is still sealed.";
   if (/duplicate key.*duels|duels_day_by/.test(m)) return "You've already played today's puzzle.";
+  if (/(monthsary_\w+|ious|thoughts)\b.*(does not exist|schema cache)|(does not exist|schema cache).*(monthsary_|ious|thoughts)/.test(m)) return "Monthsary, IOUs and Same Sky aren't set up yet: run db/migrations/005-monthsary-ious-sky.sql in Supabase.";
+  if (/duplicate key.*monthsary|monthsary_answers_pkey/.test(m)) return "You've already answered this month.";
+  if (/IOU_CLOSED/.test(m)) return "That IOU is already settled.";
   if (/passport_\w+.*(does not exist|schema cache)|(does not exist|schema cache).*passport_/.test(m)) return "Passport isn't set up yet: run db/migrations/004-passport.sql in Supabase.";
   if (/passport_one_super/.test(m)) return "You've already used your Super Like.";
   if (/duplicate key.*passport|passport_swipes_pkey/.test(m)) return "You've already swiped on that one.";
@@ -115,7 +121,8 @@ function supabaseStore(url: string, key: string): Store {
           const q = sb.from(name).select(name === "vault_letters" ? ENVELOPE : "*");
           const r = NO_DATES.includes(name) ? await q : await q.order("created_at", { ascending: true });
           // Passport arrived later: until its SQL has been run, the rest of the house still works
-          if (r.error && name.startsWith("passport_")) return;
+          // (and the same for anything newer)
+          if (r.error && (name.startsWith("passport_") || name.startsWith("monthsary_") || name === "ious" || name === "thoughts")) return;
           (t as Record<string, unknown>)[name] = check(r) ?? [];
         }),
         (async () => {
@@ -125,6 +132,10 @@ function supabaseStore(url: string, key: string): Store {
         (async () => {
           const r = await sb.rpc("passport_progress");
           if (!r.error) t.passport_progress = (r.data as Tables["passport_progress"]) ?? [];
+        })(),
+        (async () => {
+          const r = await sb.rpc("monthsary_status");
+          if (!r.error) t.monthsary_status = (r.data as Tables["monthsary_status"]) ?? [];
         })(),
       ]);
       return t;
@@ -213,6 +224,9 @@ function supabaseStore(url: string, key: string): Store {
     },
     async sealPassport() {
       return check(await sb.rpc("passport_seal")) as string | null;
+    },
+    async answerMonthsary(month, answers) {
+      check(await sb.from("monthsary_answers").insert({ month, answers }));
     },
   };
 }
@@ -306,6 +320,19 @@ function demoSeed(): Tables {
     choice: c.code === "FR" ? "super" : (i * 37) % 100 < 45 ? "yes" : "no",
     created_at: at(1, 21),
   }));
+  t.settings = [
+    { key: "sky:him", value: JSON.stringify({ name: "Birmingham", country: "United Kingdom", lat: 52.48, lon: -1.9, tz: "Europe/London" }) },
+    { key: "sky:her", value: JSON.stringify({ name: "Abuja", country: "Nigeria", lat: 9.06, lon: 7.5, tz: "Africa/Lagos" }) },
+  ];
+  t.thoughts = [{ ...base(DEMO_HER, new Date(Date.now() - 12 * 60_000).toISOString()) }];
+  t.ious = [
+    { ...base(DEMO_HER, at(4, 21)), owed_by: "him", what: "A plate of jollof, made by you", why: "Lost the duel. Twice.", status: "accepted", answered_at: at(4, 22), paid_at: null },
+    { ...base(DEMO_HIM, at(3, 20)), owed_by: "her", what: "One whole day of no teasing", why: "Lost the bet about the castle", status: "accepted", answered_at: at(3, 21), paid_at: null },
+    { ...base(DEMO_HER, at(0, 8)), owed_by: "him", what: "A forehead kiss", why: "Admitted I was right", status: "pending", answered_at: null, paid_at: null },
+  ];
+  // Her answers for this month are in, so his reveal can happen
+  const m = monthsaryNow("2026-11-01");
+  if (m) t.monthsary_answers = [{ by: DEMO_HER, month: m.month, answers: ["(Demo) The night you sent the castle reel back with 'one day'.", "(Demo) I reread your good mornings.", "(Demo) Finish the Passport together."], created_at: at(0, 9) }];
   return t;
 }
 
@@ -376,6 +403,10 @@ function demoStore(): Store {
       t.passport_matches = passportMatches(t.passport_swipes, demoMembers);
       t.passport_progress = passportProgress(t.passport_swipes, t.passport_ready, demoMembers);
       t.passport_swipes = t.passport_swipes.filter((x) => x.by === as());
+      // Monthsary: who's answered, and only your answers until you both have
+      t.monthsary_status = monthsaryStatus(t.monthsary_answers);
+      const both = (month: number) => t.monthsary_status.filter((x) => x.month === month).length >= 2;
+      t.monthsary_answers = t.monthsary_answers.filter((a) => a.by === as() || both(a.month));
       return t;
     },
     async add(table, row) {
@@ -498,6 +529,12 @@ function demoStore(): Store {
       save(t);
       return t.passport_trip[0]?.country ?? null;
     },
+    async answerMonthsary(month, answers) {
+      const t = load();
+      if (t.monthsary_answers.some((a) => a.by === as() && a.month === month)) throw new ChezError(friendly("monthsary_answers_pkey"));
+      t.monthsary_answers.push({ by: as(), month, answers, created_at: new Date().toISOString() });
+      save(t);
+    },
     async turnKey(o) {
       const t = load();
       const now = new Date().toISOString();
@@ -509,6 +546,9 @@ function demoStore(): Store {
     },
   };
 }
+
+const monthsaryStatus = (answers: MonthsaryAnswer[]): MonthsaryStatus[] =>
+  answers.map((a) => ({ who: demoMembers.find((m) => m.user_id === a.by)?.who ?? "him", month: a.month, at: a.created_at }));
 
 // Demo letters' words are kept apart from the envelopes, like the real thing
 const WORDS_KEY = "chez:demo-vault";

@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useChez } from "./data";
+import Ious from "./Ious";
 import { courtRecord, isQuiet } from "./logic";
 import { Icon, Sheet, useAction, when } from "./ui";
 import type { Case } from "./types";
@@ -7,7 +8,7 @@ import type { Case } from "./types";
 const CHARGES = ["My gut says so", "Seen online, didn't reply", "Suspected of future wrongdoing", "Unauthorised attitude", "Crimes against the voice notes"];
 const DECREES = ["A good morning before 9am", "One voice note before bed", "A photo of what you're eating", "Admit I was right"];
 
-export default function Court({ tab }: { tab: "cases" | "decrees" }) {
+export default function Court({ tab }: { tab: "cases" | "decrees" | "ious" }) {
   const { me, partner, t, now, them } = useChez();
   const record = courtRecord(t.cases, [me, ...(partner ? [partner] : [])]);
   const quiet = partner ? isQuiet(t.checkins, partner.user_id, now) : false;
@@ -15,13 +16,16 @@ export default function Court({ tab }: { tab: "cases" | "decrees" }) {
     <div className="page court">
       <header className="page-head">
         <p className="kicker">The Court of Chez Bébé</p>
-        <h1>{tab === "cases" ? "Cases" : "Decrees"}</h1>
+        <h1>{tab === "cases" ? "Cases" : tab === "decrees" ? "Decrees" : "IOUs"}</h1>
         <nav className="seg">
           <a href="#/court" className={tab === "cases" ? "on" : ""}>
             Cases
           </a>
           <a href="#/court/decrees" className={tab === "decrees" ? "on" : ""}>
             Decrees
+          </a>
+          <a href="#/court/ious" className={tab === "ious" ? "on" : ""}>
+            IOUs
           </a>
         </nav>
       </header>
@@ -38,8 +42,8 @@ export default function Court({ tab }: { tab: "cases" | "decrees" }) {
           </div>
         </div>
       )}
-      {quiet && <p className="quiet-note">{them} is having a rough day, so the court is closed to new cases and decrees for them until it's better.</p>}
-      {tab === "cases" ? <Cases quiet={quiet} /> : <Decrees quiet={quiet} />}
+      {quiet && <p className="quiet-note">{them} is having a rough day, so the court is closed to new cases, decrees and IOUs for them until it's better.</p>}
+      {tab === "cases" ? <Cases quiet={quiet} /> : tab === "decrees" ? <Decrees quiet={quiet} /> : <Ious quiet={quiet} />}
     </div>
   );
 }

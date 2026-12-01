@@ -66,6 +66,12 @@ const paths: Record<string, ReactNode> = {
   ),
   trash: <path d="M5 7h14M10 7V4.5h4V7M7 7l1 13h8l1-13" />,
   check: <path d="m5 12.5 4.5 4.5L19 7.5" />,
+  iou: (
+    <>
+      <path d="M6 3h12v18l-2-1.5-2 1.5-2-1.5-2 1.5-2-1.5L6 21z" />
+      <path d="M9 8h6M9 12h6M9 16h3" />
+    </>
+  ),
 };
 
 export function Icon({ name, size = 22, label }: { name: keyof typeof paths | string; size?: number; label?: string }) {

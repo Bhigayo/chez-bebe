@@ -257,4 +257,77 @@ describe("chez bébé database", () => {
       await expect(as(STRANGER, "select passport_seal()")).rejects.toThrow(/NOT_MEMBER/);
     });
   });
+
+  describe("monthsary", () => {
+    const answer = (who: string, month: number, words = ["a", "b", "c"]) => as(who, "insert into monthsary_answers (month, answers) values ($1, $2)", [month, JSON.stringify(words)]);
+
+    it("keeps your answers sealed until you've both answered", async () => {
+      await answer(HER, 1, ["the castle reel", "I reread them", "finish the passport"]);
+      // He can see that she's answered, but not what she said
+      expect(await as(HIM, "select * from monthsary_answers")).toHaveLength(0);
+      expect(await as(HIM, "select who, month from monthsary_status()")).toEqual([{ who: "her", month: 1 }]);
+      expect(await as(HER, "select * from monthsary_answers")).toHaveLength(1);
+      await answer(HIM, 1);
+      expect(await as(HIM, "select * from monthsary_answers where month = 1")).toHaveLength(2);
+      expect(await as(HER, "select * from monthsary_answers where month = 1")).toHaveLength(2);
+      // A new month starts sealed again
+      await answer(HIM, 2);
+      expect(await as(HER, "select * from monthsary_answers where month = 2")).toHaveLength(0);
+      expect(await as(STRANGER, "select * from monthsary_answers")).toHaveLength(0);
+      expect(await as(STRANGER, "select * from monthsary_status()")).toHaveLength(0);
+    });
+
+    it("lets you answer once, only for yourself, and never change it", async () => {
+      await answer(HIM, 1);
+      await expect(answer(HIM, 1)).rejects.toThrow(/duplicate key/);
+      await expect(as(HIM, "insert into monthsary_answers (month, answers, by) values (3, '[\"a\",\"b\",\"c\"]', $1)", [HER])).rejects.toThrow(/permission denied/);
+      await expect(as(HIM, "update monthsary_answers set answers = '[\"x\",\"y\",\"z\"]'")).rejects.toThrow(/permission denied/);
+      await expect(as(HIM, "delete from monthsary_answers")).rejects.toThrow(/permission denied/);
+      await expect(answer(HIM, 4, ["only two", "answers"])).rejects.toThrow(/check constraint/);
+      await expect(answer(STRANGER, 1)).rejects.toThrow(/row-level security/);
+    });
+  });
+
+  describe("ious", () => {
+    const write = async (who: string, owed_by: string, what = "A plate of jollof") =>
+      (await as<{ id: string }>(who, "insert into ious (owed_by, what) values ($1, $2) returning id", [owed_by, what]))[0].id;
+    const status = async (id: string) => (await as<{ status: string }>(HIM, "select status from ious where id = $1", [id]))[0].status;
+
+    it("needs the other one to accept, and only the one who's owed marks it paid", async () => {
+      const id = await write(HER, "him");
+      await expect(as(HER, "update ious set status = 'accepted' where id = $1", [id])).rejects.toThrow(/NOT_YOURS/);
+      await as(HIM, "update ious set status = 'accepted' where id = $1", [id]);
+      // He owes it, so he can't say it's paid; she can
+      await expect(as(HIM, "update ious set status = 'paid' where id = $1", [id])).rejects.toThrow(/NOT_YOURS/);
+      await as(HER, "update ious set status = 'paid' where id = $1", [id]);
+      expect(await status(id)).toBe("paid");
+      const [{ answered_at, paid_at }] = await as<{ answered_at: string; paid_at: string }>(HER, "select answered_at, paid_at from ious where id = $1", [id]);
+      expect(answered_at).toBeTruthy();
+      expect(paid_at).toBeTruthy();
+      // Paid is paid
+      await expect(as(HER, "update ious set status = 'accepted' where id = $1", [id])).rejects.toThrow(/IOU_CLOSED/);
+      await expect(as(HER, "delete from ious where id = $1 returning id", [id])).resolves.toHaveLength(0);
+    });
+
+    it("can't be rewritten once it's been answered, or by the other one", async () => {
+      const id = await write(HIM, "her", "One whole day of no teasing");
+      await expect(as(HER, "update ious set what = 'nothing' where id = $1", [id])).rejects.toThrow(/NOT_YOURS/);
+      await as(HIM, "update ious set what = 'Two whole days of no teasing' where id = $1", [id]);
+      await as(HER, "update ious set status = 'declined' where id = $1", [id]);
+      await expect(as(HIM, "update ious set what = 'Three' where id = $1", [id])).rejects.toThrow(/NOT_YOURS/);
+      await expect(as(HER, "update ious set status = 'accepted' where id = $1", [id])).rejects.toThrow(/IOU_CLOSED/);
+      // Declined: the one who wrote it can let it go, the other can't delete it
+      expect(await as(HER, "delete from ious where id = $1 returning id", [id])).toHaveLength(0);
+      expect(await as(HIM, "delete from ious where id = $1 returning id", [id])).toHaveLength(1);
+      await expect(as(HIM, "insert into ious (owed_by, what, status) values ('her', 'x', 'accepted')")).rejects.toThrow(/row-level security/);
+      await expect(as(STRANGER, "insert into ious (owed_by, what) values ('her', 'x')")).rejects.toThrow(/row-level security/);
+    });
+  });
+
+  it("shares 'thinking of you' between just the two of you", async () => {
+    await as(HER, "insert into thoughts default values");
+    expect(await as(HIM, "select * from thoughts")).toHaveLength(1);
+    expect(await as(STRANGER, "select * from thoughts")).toHaveLength(0);
+    await expect(as(HIM, "delete from thoughts")).rejects.toThrow(/permission denied/);
+  });
 });

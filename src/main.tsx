@@ -20,9 +20,9 @@ import { Icon, Sheet, useAction } from "./ui";
 import type { Member } from "./types";
 import Us from "./Us";
 
-// #/                home          #/court, #/court/decrees
+// #/                home          #/court, #/court/decrees, #/court/ious
 // #/play            daily duel    #/board, #/board/passport
-// #/us, #/us/timeline             #/keys  (her first visit)
+// #/us, #/us/timeline, #/us/monthsary   #/keys  (her first visit)
 // The Vault is a separate app: vault.html
 const route = () => location.hash.replace(/^#\/?/, "").split("/");
 
@@ -72,7 +72,8 @@ function Shell({ r, onSignOut }: { r: string[]; onSignOut: () => void }) {
   // A dot on Court when something there is waiting for you
   const courtWaiting =
     t.decrees.some((d) => d.by !== me.user_id && !d.done_at) ||
-    t.cases.some((c) => !c.verdict && ((c.by !== me.user_id && !c.defence) || (c.by === me.user_id && c.defence)));
+    t.cases.some((c) => !c.verdict && ((c.by !== me.user_id && !c.defence) || (c.by === me.user_id && c.defence))) ||
+    t.ious.some((i) => i.status === "pending" && i.by !== me.user_id);
   return (
     <div className={`app who-${me.who}`}>
       {store.demo && (
@@ -90,7 +91,7 @@ function Shell({ r, onSignOut }: { r: string[]; onSignOut: () => void }) {
       </header>
       <main>
         {page === "court" ? (
-          <Court tab={r[1] === "decrees" ? "decrees" : "cases"} />
+          <Court tab={r[1] === "decrees" ? "decrees" : r[1] === "ious" ? "ious" : "cases"} />
         ) : page === "play" ? (
           <Play />
         ) : page === "board" ? (
@@ -98,7 +99,7 @@ function Shell({ r, onSignOut }: { r: string[]; onSignOut: () => void }) {
         ) : page === "guide" ? (
           <HouseGuide first={r[1] === "first"} />
         ) : page === "us" ? (
-          <Us tab={r[1] === "timeline" ? "timeline" : "lore"} />
+          <Us tab={r[1] === "timeline" ? "timeline" : r[1] === "monthsary" ? "monthsary" : "lore"} />
         ) : (
           <Home />
         )}
